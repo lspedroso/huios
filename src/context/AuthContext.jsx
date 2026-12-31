@@ -343,6 +343,35 @@ export function AuthProvider({ children }) {
     }
   }
 
+  const signInWithGoogleIdToken = async (idToken, nonce) => {
+    if (!isSupabaseConfigured) {
+      return {
+        success: false,
+        error: 'Supabase não configurado. Por favor configure as variáveis de ambiente.'
+      }
+    }
+
+    try {
+      const { data, error } = await supabase.auth.signInWithIdToken({
+        provider: 'google',
+        token: idToken,
+        nonce
+      })
+
+      if (error) {
+        return { success: false, error: translateAuthError(error) }
+      }
+
+      if (data.user) {
+        await verifyAdmin(data.user.id, data.session)
+      }
+
+      return { success: true, user: data.user, session: data.session }
+    } catch (err) {
+      return { success: false, error: translateAuthError(err) }
+    }
+  }
+
   const signOut = async () => {
     if (!isSupabaseConfigured) return
     try {
@@ -373,6 +402,7 @@ export function AuthProvider({ children }) {
         signIn,
         signUp,
         signInWithGoogle,
+        signInWithGoogleIdToken,
         signOut,
         translateAuthError,
         isConfigured: isSupabaseConfigured

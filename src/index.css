@@ -887,6 +887,20 @@ a {
   cursor: not-allowed;
 }
 
+.google-gis-wrapper {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 1.25rem 0;
+  min-height: 44px;
+}
+
+.google-gis-wrapper > div {
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
 /* Divisor Auth */
 .auth-divider {
   display: flex;

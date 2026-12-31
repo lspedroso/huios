@@ -1,11 +1,40 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 
+const googleClientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim()
+
+async function generateGoogleNonce() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32))
+  const nonce = btoa(String.fromCharCode(...bytes))
+  const encodedNonce = new TextEncoder().encode(nonce)
+  const hashBuffer = await crypto.subtle.digest('SHA-256', encodedNonce)
+  const hashedNonce = Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+  return [nonce, hashedNonce]
+}
+
 export default function LoginForm({ onSuccess, redirectOnSuccess }) {
   const navigate = useNavigate()
-  const { user, signIn, signUp, signInWithGoogle, signOut, isConfigured, isAdmin, adminLoading } = useAuth()
+  const {
+    user,
+    signIn,
+    signUp,
+    signInWithGoogle,
+    signInWithGoogleIdToken,
+    signOut,
+    isConfigured,
+    isAdmin,
+    adminLoading
+  } = useAuth()
+
+  const googleButtonRef = useRef(null)
+  const callbacksRef = useRef({ onSuccess, redirectOnSuccess, navigate, signInWithGoogleIdToken })
+  callbacksRef.current = { onSuccess, redirectOnSuccess, navigate, signInWithGoogleIdToken }
+
+  const [gisReady, setGisReady] = useState(false)
 
   const [mode, setMode] = useState('login')
   const [form, setForm] = useState({
@@ -17,6 +46,103 @@ export default function LoginForm({ onSuccess, redirectOnSuccess }) {
   const [isError, setIsError] = useState(false)
   const [loading, setLoading] = useState(false)
   const [resending, setResending] = useState(false)
+
+  useEffect(() => {
+    if (user || !isConfigured || !googleClientId) {
+      setGisReady(false)
+      return
+    }
+
+    let cancelled = false
+    let pollTimer = null
+    let attempts = 0
+
+    const setupGoogleButton = async () => {
+      if (cancelled) return
+      const googleId = window.google?.accounts?.id
+      const container = googleButtonRef.current
+      if (!googleId || !container) {
+        if (attempts < 40) {
+          attempts += 1
+          pollTimer = setTimeout(setupGoogleButton, 150)
+        }
+        return
+      }
+
+      try {
+        const [nonce, hashedNonce] = await generateGoogleNonce()
+        if (cancelled) return
+
+        googleId.initialize({
+          client_id: googleClientId,
+          callback: async (response) => {
+            if (!response?.credential) return
+            setMessage('')
+            setIsError(false)
+            setLoading(true)
+
+            const {
+              signInWithGoogleIdToken: signInIdToken,
+              onSuccess: handleSuccess,
+              redirectOnSuccess: targetRedirect,
+              navigate: go
+            } = callbacksRef.current
+
+            const result = await signInIdToken(response.credential, nonce)
+            setLoading(false)
+
+            if (!result.success) {
+              setIsError(true)
+              setMessage(result.error)
+              return
+            }
+
+            setMessage('Login realizado com sucesso!')
+            if (handleSuccess) {
+              handleSuccess(result.user)
+            } else if (targetRedirect) {
+              go(targetRedirect)
+            }
+          },
+          nonce: hashedNonce,
+          ux_mode: 'popup',
+          itp_support: true,
+          use_fedcm_for_prompt: true,
+        })
+
+        container.innerHTML = ''
+        const measuredWidth = container.parentElement?.clientWidth || container.clientWidth || 340
+        const buttonWidth = Math.min(Math.max(Math.floor(measuredWidth), 220), 400)
+
+        googleId.renderButton(container, {
+          type: 'standard',
+          theme: 'outline',
+          size: 'large',
+          text: 'continue_with',
+          shape: 'rectangular',
+          logo_alignment: 'center',
+          width: buttonWidth,
+          locale: 'pt-BR',
+        })
+
+        if (!cancelled) {
+          setGisReady(true)
+        }
+      } catch (err) {
+        console.warn('[Auth] Falha ao inicializar Google Identity Services, usando fallback OAuth:', err)
+        if (!cancelled) {
+          setGisReady(false)
+        }
+      }
+    }
+
+    setupGoogleButton()
+
+    return () => {
+      cancelled = true
+      if (pollTimer) clearTimeout(pollTimer)
+    }
+  }, [user, isConfigured])
 
   const handleChange = (event) => {
     const { name, value } = event.target
@@ -208,33 +334,43 @@ export default function LoginForm({ onSuccess, redirectOnSuccess }) {
           : 'Crie sua conta para prosseguir com a inscrição no HUIÓS.'}
       </p>
 
-      {/* Botão Oficial de Autenticação com Google */}
-      <button
-        type="button"
-        className="btn-google-auth"
-        onClick={handleGoogleSignIn}
-        disabled={loading}
-      >
-        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            fill="#4285F4"
-            d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
-          />
-          <path
-            fill="#34A853"
-            d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"
-          />
-          <path
-            fill="#FBBC05"
-            d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 10.04 0 12s.45 3.82 1.25 5.42l4.03-3.15z"
-          />
-          <path
-            fill="#EA4335"
-            d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
-          />
-        </svg>
-        <span>Continuar com o Google</span>
-      </button>
+      {/* Botão Oficial de Autenticação com Google (GIS quando VITE_GOOGLE_CLIENT_ID configurado, fallback OAuth) */}
+      {googleClientId && (
+        <div
+          ref={googleButtonRef}
+          className="google-gis-wrapper"
+          style={{ display: gisReady ? 'flex' : 'none' }}
+        />
+      )}
+
+      {!gisReady && (
+        <button
+          type="button"
+          className="btn-google-auth"
+          onClick={handleGoogleSignIn}
+          disabled={loading}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              fill="#4285F4"
+              d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
+            />
+            <path
+              fill="#34A853"
+              d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 10.04 0 12s.45 3.82 1.25 5.42l4.03-3.15z"
+            />
+            <path
+              fill="#EA4335"
+              d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
+            />
+          </svg>
+          <span>Continuar com o Google</span>
+        </button>
+      )}
 
       <div className="auth-divider">
         <span>ou com e-mail e senha</span>
