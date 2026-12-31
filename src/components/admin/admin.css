@@ -643,6 +643,22 @@
   border-color: #34d399;
 }
 
+.admin-btn-action.danger {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.3);
+  color: #f87171;
+}
+
+.admin-btn-action.danger:hover {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: #f87171;
+}
+
+.admin-btn-action:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* Table Footer Summary */
 .admin-table-footer {
   padding: 0.85rem 1.25rem;

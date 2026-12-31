@@ -22,6 +22,8 @@ export default function Admin() {
   const [inscricaoSelecionada, setInscricaoSelecionada] = useState(null)
   const [inscricaoParaConfirmar, setInscricaoParaConfirmar] = useState(null)
   const [confirmando, setConfirmando] = useState(false)
+  const [inscricaoParaDeletar, setInscricaoParaDeletar] = useState(null)
+  const [deletando, setDeletando] = useState(false)
 
   // Notificação Toast
   const [toast, setToast] = useState(null)
@@ -103,6 +105,31 @@ export default function Admin() {
       showToast('Falha na comunicação com o banco de dados.', 'erro')
     } finally {
       setConfirmando(false)
+    }
+  }
+
+  // Exclusão definitiva de inscrição
+  const handleDeletarInscricao = async (id) => {
+    setDeletando(true)
+
+    try {
+      const { data, error } = await supabase
+        .from('inscricoes')
+        .delete()
+        .eq('id', id)
+        .select('id')
+
+      if (error || !data || data.length === 0) {
+        showToast('Erro ao deletar inscrição. Verifique suas permissões de administrador.', 'erro')
+      } else {
+        setInscricoes((prev) => prev.filter((item) => item.id !== id))
+        setInscricaoParaDeletar(null)
+        showToast('Inscrição deletada com sucesso!')
+      }
+    } catch {
+      showToast('Falha na comunicação com o banco de dados.', 'erro')
+    } finally {
+      setDeletando(false)
     }
   }
 
@@ -272,6 +299,7 @@ export default function Admin() {
               loading={loadingData}
               onSelectInscricao={(item) => setInscricaoSelecionada(item)}
               onConfirmInscricao={(item) => setInscricaoParaConfirmar(item)}
+              onDeleteInscricao={(item) => setInscricaoParaDeletar(item)}
             />
           </>
         )}
@@ -282,6 +310,7 @@ export default function Admin() {
         inscricao={inscricaoSelecionada}
         onClose={() => setInscricaoSelecionada(null)}
         onConfirm={(item) => setInscricaoParaConfirmar(item)}
+        onDelete={(item) => setInscricaoParaDeletar(item)}
       />
 
       {/* Modal de Confirmação de Status */}
@@ -290,6 +319,15 @@ export default function Admin() {
         confirming={confirmando}
         onClose={() => setInscricaoParaConfirmar(null)}
         onConfirm={handleConfirmarStatus}
+      />
+
+      {/* Modal de Confirmação de Exclusão */}
+      <ConfirmModal
+        mode="delete"
+        inscricao={inscricaoParaDeletar}
+        confirming={deletando}
+        onClose={() => setInscricaoParaDeletar(null)}
+        onConfirm={handleDeletarInscricao}
       />
 
       {/* Toast Notification */}

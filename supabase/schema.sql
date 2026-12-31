@@ -103,6 +103,15 @@ create policy "Admin pode atualizar inscrições"
   using (public.is_admin())
   with check (public.is_admin());
 
+-- Política 4 (DELETE): Apenas administradores podem deletar inscrições
+grant delete on public.inscricoes to authenticated;
+drop policy if exists "ADM pode deletar inscrições" on public.inscricoes;
+create policy "ADM pode deletar inscrições"
+  on public.inscricoes
+  for delete
+  to authenticated
+  using (public.is_admin());
+
 -- ==============================================================================
 -- COMO TORNAR UM USUÁRIO ADMINISTRADOR:
 -- Para atribuir perfil de administrador a um usuário existente:

@@ -1,10 +1,20 @@
-export default function ConfirmModal({ inscricao, onClose, onConfirm, confirming = false }) {
+export default function ConfirmModal({
+  inscricao,
+  onClose,
+  onConfirm,
+  confirming = false,
+  mode = 'confirm'
+}) {
   if (!inscricao) return null
+
+  const isDelete = mode === 'delete'
 
   return (
     <div
       className="admin-modal-backdrop"
-      onClick={onClose}
+      onClick={() => {
+        if (!confirming) onClose()
+      }}
       role="dialog"
       aria-modal="true"
     >
@@ -15,7 +25,7 @@ export default function ConfirmModal({ inscricao, onClose, onConfirm, confirming
       >
         <div className="admin-modal-header" style={{ borderBottom: 'none', paddingBottom: 0, marginBottom: '0.75rem' }}>
           <h2 className="admin-modal-title" style={{ fontSize: '1.2rem' }}>
-            Confirmar Inscrição
+            {isDelete ? 'Deletar Inscrição' : 'Confirmar Inscrição'}
           </h2>
 
           <button
@@ -41,11 +51,20 @@ export default function ConfirmModal({ inscricao, onClose, onConfirm, confirming
           </button>
         </div>
 
-        <p style={{ color: 'var(--muted)', fontSize: '0.9rem', lineHeight: 1.6, margin: '0.5rem 0 1.5rem' }}>
-          Deseja confirmar a vaga de <strong style={{ color: 'var(--text)' }}>{inscricao.nome}</strong>?
-          <br />
-          O status da inscrição será alterado para <span style={{ color: '#34d399', fontWeight: 600 }}>Confirmada</span>.
-        </p>
+        {isDelete ? (
+          <p style={{ color: 'var(--muted)', fontSize: '0.9rem', lineHeight: 1.6, margin: '0.5rem 0 1.5rem' }}>
+            Deseja deletar permanentemente a inscrição de{' '}
+            <strong style={{ color: 'var(--text)' }}>{inscricao.nome}</strong>?
+            <br />
+            <span style={{ color: '#f87171', fontWeight: 600 }}>Esta ação não poderá ser desfeita.</span>
+          </p>
+        ) : (
+          <p style={{ color: 'var(--muted)', fontSize: '0.9rem', lineHeight: 1.6, margin: '0.5rem 0 1.5rem' }}>
+            Deseja confirmar a vaga de <strong style={{ color: 'var(--text)' }}>{inscricao.nome}</strong>?
+            <br />
+            O status da inscrição será alterado para <span style={{ color: '#34d399', fontWeight: 600 }}>Confirmada</span>.
+          </p>
+        )}
 
         <div className="admin-modal-footer">
           <button
@@ -59,12 +78,14 @@ export default function ConfirmModal({ inscricao, onClose, onConfirm, confirming
 
           <button
             type="button"
-            className="admin-btn-action confirm"
+            className={`admin-btn-action ${isDelete ? 'danger' : 'confirm'}`}
             style={{ padding: '0.45rem 1rem' }}
             disabled={confirming}
             onClick={() => onConfirm(inscricao.id)}
           >
-            {confirming ? 'Confirmando...' : 'Confirmar Vaga'}
+            {isDelete
+              ? (confirming ? 'Deletando...' : 'Deletar Inscrição')
+              : (confirming ? 'Confirmando...' : 'Confirmar Vaga')}
           </button>
         </div>
       </div>
